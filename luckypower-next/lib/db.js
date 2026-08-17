@@ -1,34 +1,42 @@
 import { Pool } from 'pg';
 
-// Singleton pool untuk koneksi database
-let pool;
-
+// Untuk Vercel serverless, gunakan connection string langsung
 function getPool() {
-  if (!pool) {
-    pool = new Pool({
-      host: process.env.DB_HOST,
-      port: parseInt(process.env.DB_PORT || '5432'),
-      database: process.env.DB_DATABASE,
-      user: process.env.DB_USERNAME,
-      password: process.env.DB_PASSWORD,
-      ssl: process.env.DB_SSLMODE === 'require' ? { rejectUnauthorized: false } : false,
-      max: 10,
-      idleTimeoutMillis: 30000,
+  // Gunakan DATABASE_URL jika ada, atau build dari komponen
+  const connectionString = process.env.DATABASE_URL;
+
+  if (connectionString) {
+    return new Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false },
+      max: 1,
+      idleTimeoutMillis: 10000,
       connectionTimeoutMillis: 10000,
     });
   }
-  return pool;
+
+  // Fallback ke komponen individual
+  return new Pool({
+    host: process.env.DB_HOST,
+    port: parseInt(process.env.DB_PORT || '6543'),
+    database: process.env.DB_DATABASE || 'postgres',
+    user: process.env.DB_USERNAME,
+    password: process.env.DB_PASSWORD,
+    ssl: { rejectUnauthorized: false },
+    max: 1,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 10000,
+  });
 }
 
-/**
- * Jalankan query ke database
- * @param {string} text - SQL query
- * @param {Array} params - Query parameters
- */
 export async function query(text, params) {
-  const client = getPool();
-  const result = await client.query(text, params);
-  return result;
+  const pool = getPool();
+  try {
+    const result = await pool.query(text, params);
+    return result;
+  } finally {
+    await pool.end();
+  }
 }
 
 export default getPool;

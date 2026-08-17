@@ -5,14 +5,28 @@ import { syncAllToSheets } from '@/lib/googleSheets';
 // GET /api/transactions - ambil semua transaksi
 export async function GET() {
   try {
+    // Log env vars untuk debug (tanpa password)
+    console.log('DB Config:', {
+      host: process.env.DB_HOST,
+      port: process.env.DB_PORT,
+      database: process.env.DB_DATABASE,
+      user: process.env.DB_USERNAME,
+      hasDatabaseUrl: !!process.env.DATABASE_URL,
+    });
+
     const result = await query(
       'SELECT * FROM transactions ORDER BY date DESC',
       []
     );
     return NextResponse.json(result.rows, { status: 200 });
   } catch (err) {
-    console.error('GET /api/transactions error:', err);
-    return NextResponse.json({ message: 'Gagal mengambil transaksi', error: err.message }, { status: 500 });
+    console.error('GET /api/transactions error:', err.message, err.code);
+    return NextResponse.json({ 
+      message: 'Gagal mengambil transaksi', 
+      error: err.message,
+      code: err.code,
+      detail: err.detail || null
+    }, { status: 500 });
   }
 }
 
